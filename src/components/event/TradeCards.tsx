@@ -17,7 +17,7 @@ export default function TradeCards({ marketId }: TradeCardsProps) {
   const { address } = useAccount();
   const [amount, setAmount] = useState('10');
   const [actionStep, setActionStep] = useState<'idle' | 'approving' | 'buying'>('idle');
-
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
   const handleBuy = async (outcomeYes: boolean) => {
     if (!address) {
       alert('Please connect your wallet first');
@@ -36,7 +36,63 @@ export default function TradeCards({ marketId }: TradeCardsProps) {
       await approveCollateral(collateralAddress, amount, Number(decimals));
 
       setActionStep('buying');
-      await buyShares(marketId, outcomeYes, amount, Number(decimals));
+      const txHash = await buyShares(marketId, outcomeYes, amount, Number(decimals));
+
+      // Sau khi giao dịch mua xác nhận, ghi nhận vào DB qua API nội bộ
+      try {
+        const selectedPricePercent = outcomeYes ? yesPrice : noPrice; // 0-100
+        const pricePerShare = selectedPricePercent / 100; // USD mỗi share (0.0-1.0)
+        const amountNumber = Number(amount);
+        const shares = pricePerShare > 0 ? amountNumber / pricePerShare : 0;
+
+        // Tra cứu user_id từ database bằng địa chỉ ví
+        let userId: string | null = null;
+        try {
+          const usersRes = await fetch(`${API_URL}/users`);
+          if (usersRes.ok) {
+            const users = await usersRes.json();
+            const arr = Array.isArray(users) ? users : (users?.users ?? []);
+            const found = arr.find((u: any) => {
+              const w = (u.wallet_address ?? u.wallet ?? '').toLowerCase();
+              return w && address && w === address.toLowerCase();
+            });
+            userId = found?.id ?? null;
+          }
+        } catch (e) {
+          console.warn('Lookup user_id by address failed:', e);
+        }
+
+        if (!txHash) {
+          throw new Error('Transaction hash is missing');
+        }
+
+        const payload = {
+          tx_hash: txHash,
+          user_id: userId ?? address,
+          market_id: marketId,
+          trade_type: outcomeYes ? 'YES' : 'NO',
+          amount: amountNumber,
+          shares,
+          price_per_share: pricePerShare,
+          timestamp: new Date().toISOString(),
+        };
+
+        console.log('Posting trade payload:', payload);
+
+        const res = await fetch(`${API_URL}/trades`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const resText = await res.text().catch(() => '');
+        console.log('Trade log API response:', { status: res.status, ok: res.ok, url: res.url, body: resText });
+
+        if (!res.ok) {
+          console.warn('Trade log API returned non-OK:', res.status, resText);
+        }
+      } catch (logErr) {
+        console.warn('Could not log trade to DB:', logErr);
+      }
       setActionStep('idle');
     } catch (error) {
       console.error('Trade failed:', error);

@@ -7,5 +7,5 @@ export type Market = {
   endsIn: string;
 };
 
-// Giữ tên cũ để hạn chế thay đổi ở components nếu cần
+
 export type MarketCardProps = Market;

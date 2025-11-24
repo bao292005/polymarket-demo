@@ -1,60 +1,82 @@
 // Trang nội dung, NavBar và Footer đã nằm ở layout
 import InformationHeader from "@/components/information/InformationHeader";
-import StatsCards from "@/components/information/StatsCards";
 import PortfolioChart from "@/components/information/PortfolioChart";
-import PositionsTable from "@/components/information/PositionsTable";
-import type { PositionRow } from "@/schema/information";
+import OrdersTable from "@/components/information/OrdersTable";
+import type { TradeRow } from "@/schema/information";
+import fs from "node:fs/promises";
+import path from "node:path";
 
-export default function InformationPage() {
-  const rows: PositionRow[] = [
-    {
-      market: "Will ETH surpass $3,000 by Dec 2025?",
-      avg: "32",
-      shares: "250",
-      buyPrice: "$0.35",
-      cost: "$87.50",
-      value: "$100.00",
-      pnl: "+$12.50 (+14%)",
-      pnlClass: "text-emerald-400",
-    },
-    {
-      market: "Will the US pass an AI regulation by 2025?",
-      avg: "18",
-      shares: "120",
-      buyPrice: "$0.22",
-      cost: "$26.40",
-      value: "$21.60",
-      pnl: "-$4.80 (-18%)",
-      pnlClass: "text-red-400",
-    },
-    {
-      market: "Will Man City win Premier League 2024-25?",
-      avg: "58",
-      shares: "80",
-      buyPrice: "$0.60",
-      cost: "$48.00",
-      value: "$56.00",
-      pnl: "+$8.00 (+16.7%)",
-      pnlClass: "text-emerald-400",
-    },
-    {
-      market: "Will a bill after election in Q1 2025 pass?",
-      avg: "41",
-      shares: "300",
-      buyPrice: "$0.40",
-      cost: "$120.00",
-      value: "$111.00",
-      pnl: "-$9.00 (-7.5%)",
-      pnlClass: "text-red-400",
-    },
-  ];
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+type Trade = {
+  txHash?: string;
+  marketId: number;
+  outcomeId: number;
+  trade_type: string; // 'BUY' | 'SELL' (hiện tại đang 'BUY')
+  amount: number;
+  shares: number;
+  pricePerShare: number;
+  createdAt?: string;
+};
+
+function normalizeTrades(raw: any[]): Trade[] {
+  return (raw || []).map((t) => ({
+    txHash: (t.tx_hash ?? t.txHash) || undefined,
+    marketId: Number(t.market_id ?? t.marketId ?? 0),
+    outcomeId: Number(t.outcome_id ?? t.outcomeId ?? 0),
+    trade_type: String(t.trade_type ?? t.trade_type ?? 'BUY'),
+    amount: Number(t.amount ?? 0),
+    shares: Number(t.shares ?? 0),
+    pricePerShare: Number(t.price_per_share ?? t.pricePerShare ?? 0),
+    createdAt: t.timestamp ?? t.createdAt,
+  }));
+}
+
+async function fetchTrades(): Promise<Trade[]> {
+  try {
+    const res = await fetch(`${API_URL}/trades`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`Fetch trades failed: ${res.status}`);
+    const json = await res.json();
+    return normalizeTrades(json);
+  } catch (err) {
+    // Fallback đọc từ file cục bộ
+    try {
+      const file = await fs.readFile(path.join(process.cwd(), 'data', 'trades.json'), 'utf-8');
+      const json = JSON.parse(file);
+      return normalizeTrades(json);
+    } catch {
+      return [];
+    }
+  }
+}
+
+function formatCurrency(n: number) {
+  return `$${n.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
+}
+
+export default async function InformationPage() {
+  const trades = await fetchTrades();
+  // Sắp xếp theo thời gian giảm dần
+  trades.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+  // Chuyển sang TradeRow để hiển thị từng lệnh
+  const rows: TradeRow[] = trades.map((t) => ({
+    txHash: t.txHash,
+    txLink: t.txHash ? `${process.env.NEXT_PUBLIC_EXPLORER_BASE_URL || 'https://sepolia.etherscan.io'}/tx/${t.txHash}` : '#',
+    market: `Market #${t.marketId}`,
+    // Dùng nguyên giá trị trade_type từ DB, không ép kiểu
+    type: t.trade_type,
+    amount: formatCurrency(Math.max(0, t.amount)),
+    shares: `${Math.max(0, t.shares).toFixed(4)}`,
+    pricePerShare: `${t.pricePerShare.toFixed(6)}`,
+    timestamp: t.createdAt,
+  }));
 
   return (
     <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <InformationHeader />
-      <StatsCards />
       {/* <PortfolioChart /> */}
-      <PositionsTable rows={rows} />
+      <OrdersTable rows={rows} />
     </section>
   );
 }

@@ -8,6 +8,7 @@ const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 11155111; // defaul
 export function useTrade() {
   const { 
     writeContract, 
+    writeContractAsync,
     data: hash, 
     isPending: isWritePending, 
     error: writeError 
@@ -22,7 +23,7 @@ export function useTrade() {
     hash,
   });
 
-  const buyShares = async (marketId: number, outcomeYes: boolean, amount: string, decimals: number) => {
+  const buyShares = async (marketId: number, outcomeYes: boolean, amount: string, decimals: number): Promise<`0x${string}` | undefined> => {
     try {
       console.log('=== BUY SHARES DEBUG ===');
       console.log('Raw amount:', amount);
@@ -31,7 +32,7 @@ export function useTrade() {
       const amountWei = parseUnits(amount, decimals);
       console.log('Parsed amountWei:', amountWei.toString());
       
-      const txHash = await writeContract({
+      const txHash = await writeContractAsync({
         address: CONTRACT_ADDRESS,
         abi: MultiMarketCPMMABI,
         functionName: 'buy',
@@ -41,6 +42,7 @@ export function useTrade() {
       if (publicClient && txHash) {
         await publicClient.waitForTransactionReceipt({ hash: txHash });
       }
+      return txHash;
     } catch (error) {
       console.error('Error buying shares:', error);
       throw error;
@@ -49,7 +51,7 @@ export function useTrade() {
 
   const claimWinnings = async (marketId: number) => {
     try {
-      await writeContract({
+      await writeContractAsync({
         address: CONTRACT_ADDRESS,
         abi: MultiMarketCPMMABI,
         functionName: 'claim',
@@ -75,6 +77,7 @@ export function useTrade() {
 export function useApproveCollateral() {
   const { 
     writeContract, 
+    writeContractAsync,
     data: hash, 
     isPending: isWritePending, 
     error: writeError 
@@ -112,7 +115,7 @@ export function useApproveCollateral() {
       const amountWei = parseUnits(amount, decimals);
       console.log('Parsed amountWei for approval:', amountWei.toString());
       
-      const txHash = await writeContract({
+      const txHash = await writeContractAsync({
         address: collateralAddress,
         abi: ERC20_ABI,
         functionName: 'approve',

@@ -1,0 +1,21 @@
+[
+  {
+    "id": "c6a2a030-af4e-4ec4-9fb9-624813bf9c3a",
+    "createdAt": "2025-11-23T09:20:51.455Z",
+    "updatedAt": "2025-11-23T09:20:51.455Z",
+    "displayName": "bao",
+    "email": "you@gmail.com",
+    "wallet": "0x626df772137e79B0B9EE481a8bCeD984b737f5a5",
+    "preferredChain": "sepolia",
+    "notifications": true
+  },
+  {
+    "id": "3b5be824-9882-4955-a75a-af43de1f3e94",
+    "createdAt": "2025-11-23T09:41:41.821Z",
+    "updatedAt": "2025-11-23T09:41:41.821Z",
+    "displayName": "bao",
+    "email": "bao@gmail.com",
+    "wallet": "0x626df772137e79B0B9EE481a8bCeD984b737f5a5",
+    "notifications": true
+  }
+]

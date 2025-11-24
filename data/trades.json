@@ -1,0 +1,14 @@
+[
+  {
+    "id": "trade_1763973090168",
+    "txHash": "0xeab53fde1d6b0488c318711e659b0baf33713ada17a3942eb37b32885f1bffab",
+    "walletAddress": "0x626df772137e79B0B9EE481a8bCeD984b737f5a5",
+    "marketId": 0,
+    "outcomeId": 0,
+    "tradeType": "BUY",
+    "amount": 10,
+    "shares": 12.975166828207493,
+    "pricePerShare": 0.770703,
+    "createdAt": "2025-11-24T08:31:30.168Z"
+  }
+]
